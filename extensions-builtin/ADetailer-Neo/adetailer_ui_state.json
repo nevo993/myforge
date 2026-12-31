@@ -1,0 +1,10 @@
+{
+  "txt2img": {
+    "ad_model": "face_yolov8n.pt",
+    "ad_tab_enable": true
+  },
+  "img2img": {
+    "ad_tab_enable": true,
+    "ad_model": "face_yolov8n.pt"
+  }
+}
