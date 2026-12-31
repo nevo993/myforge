@@ -50,6 +50,12 @@ def main():
     if args.forge_ref_comfy_yaml:
         launch_utils.configure_comfy_yaml(args.forge_ref_comfy_yaml)
 
+    # MyForge: install the default checkpoint and LoRA before the model scan.
+    from download_default_models import download_default_models
+
+    with launch_utils.startup_timer.subcategory("MyForge default models"):
+        download_default_models()
+
     start()
 
 
