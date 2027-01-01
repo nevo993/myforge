@@ -1,0 +1,3 @@
+# Additional dependencies for the bundled Infinite Image Browsing extension.
+python-dotenv
+pillow-avif-plugin

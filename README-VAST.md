@@ -1,45 +1,59 @@
-# MyForge Neo — automatyczny deployment na Vast.ai
+# MyForge Neo — Vast.ai, poprawka v2
 
-## Instalacja paczki
+## Instalacja (Windows / GitHub)
 
-1. Wypakuj wszystkie pliki ZIP **bezpośrednio do głównego folderu `myforge`**, obok `webui.py` i `webui.sh`. Potwierdź nadpisanie `launch.py`. Jeżeli od ostatniego commitu zmieniałeś lokalnie `launch.py`, zabezpiecz najpierw swoją wersję. Paczka utrzymuje treść launchera z repozytorium nevo993/myforge widoczną przy commicie 9b92cdf, dodając jedynie wywołanie downloadera.
-2. W Git Bash, w folderze myforge, wykonaj:
+Paczka aktualizuje poprzednią paczkę MyForge-VastAI-Patch. Zachowuje już działające `launch.py` i `download_default_models.py`; nie wymienia ich ani oryginalnego `requirements.txt` Forge'a.
+
+1. Wypakuj ZIP bezpośrednio do głównego folderu `myforge`, obok `launch.py` i `webui.sh`. Zezwól na nadpisanie `vast-start.sh`, `vast-onstart.sh` oraz tej instrukcji. Nowy plik `requirements-myforge.txt` zawiera zależności rozszerzeń dla Vast.
+2. W Git Bash w tym folderze wykonaj:
 
 ```bash
-git add launch.py download_default_models.py vast-start.sh vast-onstart.sh README-VAST.md
-git commit -m "Add MyForge automatic models and Vast deployment"
+git add vast-start.sh vast-onstart.sh requirements-myforge.txt README-VAST.md
+git commit -m "Fix Vast startup, Share, extension dependencies and PyTorch attention"
 git push
 ```
 
-3. Na Vast.ai: https://cloud.vast.ai/templates/ sklonuj/zmodyfikuj szablon PyTorch, nazwij go **MyForge Neo**. Wybierz Jupyter + SSH, port 7860, odpowiednią kartę GPU i dysk (proponowane minimum 60 GB; rzeczywisty rozmiar zależy od modeli i zależności). Przy domyślnej instalacji Forge używa PyTorch 2.15.0+cu134 — dobierz obsługujący go sterownik GPU. Jeżeli nie jest dostępny, dobierz kompatybilny `TORCH_COMMAND` do konkretnego GPU/sterownika, zamiast wyłączać test CUDA.
-4. Otwórz `vast-onstart.sh` w edytorze i skopiuj **całą treść** do pola **On-start Script**. Nie wpisuj tylko nazwy pliku, bo przed sklonowaniem repozytorium skryptu nie będzie w kontenerze.
-5. Zapisz template i wynajmij instancję. Skrypt sam klonuje/aktualizuje repo, uruchamia instalację i Forge.
+3. Edytuj swój prywatny szablon Vast.ai. Skopiuj **całą treść** nowego `vast-onstart.sh` do pola **On-start Script**. Nie zostawiaj poprzednich dopisków `--xformers --sage --flash` w polu ani w `COMMANDLINE_ARGS`. Skrypt z repozytorium sam wybiera poprawne argumenty. Port 7860 oraz Jupyter + SSH pozostają bez zmian. Zapisz szablon i wybierz go dla nowych instancji.
+4. Zmień dotychczasowe hasło do publicznego Forge'a (było widoczne w przesłanych logach). Ustaw nową, prywatną zmienną `FORGE_AUTH` w formacie `login:haslo`. Nie wpisuj jej do GitHuba ani publicznego szablonu. Jeśli zmienna nie jest ustawiona, launcher generuje silne losowe dane logowania; odczytaj je prywatnie w terminalu: `cat ~/.config/myforge/forge-auth`.
 
-## Hasła i dostęp
+## Co zostało zmienione
 
-- `FORGE_AUTH` (opcjonalna prywatna zmienna środowiskowa): `login:haslo`. Chroni UI i API. Użyj własnego silnego hasła. Bez tej zmiennej skrypt wygeneruje losowe dane logowania dla instancji; odczytaj je przez SSH/Jupyter Terminal: `cat ~/.config/myforge/forge-auth`.
-- `HF_TOKEN`: ustaw jako prywatną zmienną środowiskową, jeśli repo modeli `Nevo399/pepega` jest prywatne lub wymaga dostępu. Token musi mieć uprawnienia odczytu. Nigdy nie zapisuj go w repozytorium ani w publicznym szablonie.
-- Port 7860 jest dostępny przez przypisane mapowanie Vast, niekoniecznie pod tym samym numerem portu zewnętrznego. Najlepiej otwórz go przez bezpieczny HTTPS Instance Portal/tunel.
-- Jeśli korzystasz z API, uwierzytelnij je tymi samymi danymi.
+- Obie zmienne alokatora PyTorch CUDA są ustawiane **przed importem PyTorch**. Zachowana jest flaga `--cuda-malloc`. Wcześniejszy ręczny start z tymi zmiennymi zadziałał na RTX 3090.
+- `python-dotenv` i `pillow-avif-plugin` są instalowane automatycznie w venv przy każdym starcie, jeżeli ich brakuje. Własny plik wymagań nie zastępuje wymagań upstream. Dotyczy startu przez `vast-start.sh`, nie zwykłego launchera Windows.
+- `--share` jest włączone domyślnie. Forge tworzy publiczny link Gradio, pozostawiając ochronę hasłem UI i API.
+- Natywne PyTorch Attention jest domyślne: benchmark samego Attention na RTX 3090 wskazał przewagę nad XFormers w trzech z czterech testów. Wyłączone są alternatywne backends, nawet jeżeli zostały zainstalowane wcześniej.
+- Log startowy z pełną linią argumentów CLI (w tym hasłami) jest maskowany w skrypcie Vast. To nie jest pełna redakcja wszystkich możliwych logów; wciąż nie publikuj logów i adresów publicznych bez sprawdzenia. Żadne hasło nie jest zawarte w paczce.
+- Automatyczne pobieranie checkpointu `oneObsession_v24.safetensors` oraz LoRA `bartolomeobari-000035.safetensors` pozostaje bez zmian. Na wcześniejszej instancji obydwa pliki zostały pobrane i poprawnie wykryte przez Forge.
 
-## Modele
+## Zmienne opcjonalne (prywatny szablon Vast)
 
-Domyślny checkpoint: `models/Stable-diffusion/oneObsession_v24.safetensors`.
-
-LoRA: `models/Lora/bartolomeobari-000035.safetensors`.
-
-Downloader uruchamia się także przy zwykłym starcie Forge na Windowsie. Wykorzystuje ścieżkę `models_path` Forge (uwzględnia `--data-dir` i `--model-ref`) i nie pobiera ponownie istniejących prawidłowych plików. Na czystym wdrożeniu wskazany checkpoint jest jedynym checkpointem; skrypt nie wymusza zmiany modelu na już skonfigurowanym środowisku zawierającym inne checkpointy. LoRA jest dostępna do wyboru, nie jest automatycznie nakładana na każdy prompt.
-
-Jeżeli chcesz tymczasowo wyłączyć pobieranie, ustaw `MYFORGE_SKIP_DEFAULT_MODELS=1`. Nie przesyłaj plików wag modelu do GitHuba.
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `MYFORGE_ATTENTION` | `pytorch` | alternatywnie `xformers`, `flash`, `sage` (instalacja automatyczna, zgodność zależy od GPU i PyTorch) |
+| `FORGE_SHARE` | `1` | `0` wyłącza publiczny link Gradio; dostęp dalej przez Vast Portal/port |
+| `FORGE_AUTH` | generowane losowo | własne `login:haslo` |
+| `HF_TOKEN` | brak | token odczytu tylko jeśli modele HF są prywatne lub wymagają dostępu |
+| `FORGE_PORT` | `7860` | port WebUI |
 
 ## Diagnostyka
 
 ```bash
 tail -f /var/log/portal/myforge-bootstrap.log
 tail -f /var/log/portal/myforge.log
-nvidia-smi
+grep -i 'Using.*Attention' /var/log/portal/myforge.log
 ```
 
-Kolejne świeże instancje pobiorą aktualny `main` oraz brakujące modele. Na tej samej instancji skrypt zachowa venv i prawidłowe pliki modeli. Nie używa `git reset --hard` ani nie kasuje istniejących modeli.
+Po zakończeniu startu szukaj `Running on public URL: https://...gradio.live` oraz `Using PyTorch Cross Attention`. Jeżeli Gradio nie jest w stanie utworzyć linku, użyj tunelu Vast Instance Portal do `http://localhost:7860`.
 
-Sprawdzono składnię Pythona i Bash oraz zachowanie downloadera na testowych atrapach. Nie wykonano prawdziwego płatnego deployu GPU ani pobrania wskazanych wag, więc dostęp do repozytorium Hugging Face oraz zgodność sterownika i CUDA trzeba zweryfikować podczas pierwszego uruchomienia.
+Jeżeli chcesz ręcznie uruchomić nowy launcher na obecnej instancji po `git pull --ff-only`, zatrzymaj poprzedni proces Forge; bez ponownego pobrania modeli:
+
+```bash
+cd /workspace/myforge
+pkill -TERM -f '^/workspace/myforge/venv/bin/python launch\.py' || true
+nohup bash vast-start.sh > /var/log/portal/myforge.log 2>&1 </dev/null &
+tail -f /var/log/portal/myforge.log
+```
+
+Naciśnij Ctrl+C, aby wyjść z `tail -f` przed wpisywaniem następnych poleceń. Przy ręcznym starcie pamiętaj o nowych prywatnych danych logowania.
+
+**Status testów:** poprzednie wersje poprawki CUDA, Share, pobrania modeli i brakujących zależności były użyte na RTX 3090. Nowy komplet skryptów sprawdzono statycznie i przy użyciu atrap środowiska; nie wykonano pełnego świeżego płatnego deployu z tą paczką. Publiczny link Share zależy od usługi Gradio. Limit 270 W należy do ustawień hosta i nie jest zmieniany przez paczkę.

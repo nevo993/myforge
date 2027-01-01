@@ -1,0 +1,9 @@
+{
+  "machine_id": "machine-1",
+  "label": "Maszyna 1",
+  "discovery_url": "https://ntfy.sh/awq-aa09378a718de041d924cced97d0badae30608ec89045d73/json?poll=1&since=latest",
+  "discovery_token": "Lu3QmBqIzvsjyWeYtBEMgrpcuzsmKjI0w2H9gNjTbc8",
+  "token": "3wtc95fnzbKWPtdmmyMC2xQJjA4AFZwql21MP1IZkM8",
+  "heartbeat_seconds": 15,
+  "request_timeout_seconds": 20
+}
